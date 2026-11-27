@@ -1,0 +1,52 @@
+name: Update maps
+
+# Downloads fresh elevation, canopy and OpenStreetMap data for the places in
+# tools/fetch_area.py, commits the regenerated maps and redeploys the site.
+on:
+  workflow_dispatch:
+    inputs:
+      area:
+        description: "Area to regenerate (a preset name in tools/fetch_area.py), or 'all'"
+        required: true
+        default: all
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: pip install -r tools/requirements.txt
+      - name: Fetch
+        env:
+          AREA: ${{ inputs.area }}
+        run: |
+          if [ "$AREA" = all ]; then
+            areas=$(cd tools && python -c 'import fetch_area; print(" ".join(fetch_area.AREAS))')
+          else
+            areas="$AREA"
+          fi
+          for a in $areas; do python tools/fetch_area.py "$a"; done
+      - name: Commit and redeploy
+        env:
+          AREA: ${{ inputs.area }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add web/public/maps
+          if git diff --cached --quiet; then
+            echo "Maps unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update maps: $AREA"
+          git push
+          gh workflow run pages.yml --ref "${GITHUB_REF_NAME}"

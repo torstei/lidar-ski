@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>lidar-ski</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/menu.css" />
+  </head>
+  <body class="menu">
+    <main>
+      <h1>lidar-ski</h1>
+      <p class="lead">Ski real Norwegian slopes. The hills and every tree come from Kartverket's laser
+        scans of the ground and the forest; pistes, lifts and buildings from OpenStreetMap.</p>
+      <p id="device" class="device"></p>
+      <section id="places"></section>
+      <p class="keys">←→ steer · ↑ tuck · ↓ snowplough · R restart · T take the nearest lift · C camera</p>
+      <footer>Elevation and canopy height © Kartverket (CC BY 4.0). Pistes, lifts, roads and buildings ©
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</footer>
+    </main>
+    <script type="module" src="/src/menu.ts"></script>
+  </body>
+</html>

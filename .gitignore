@@ -1,0 +1,7 @@
+node_modules/
+web/dist/
+web/public/*.wasm
+core/target/
+tools/cache/
+tools/.venv/
+__pycache__/

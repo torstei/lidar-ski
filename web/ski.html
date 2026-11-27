@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>lidar-ski</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/ski.css" />
+  </head>
+  <body>
+    <canvas id="real"></canvas>
+    <div id="hud">
+      <div id="speed"><span id="kmh">0</span><small>km/h</small></div>
+      <div id="clock">0:00.0</div>
+      <div id="run-name"></div>
+      <div id="best"></div>
+    </div>
+    <div id="split"></div>
+    <div id="message"></div>
+    <aside id="panel">
+      <label>Run
+        <select id="run"></select>
+      </label>
+      <label>Time of day <span id="time-out"></span>
+        <input id="time" type="range" min="8" max="17" step="0.05" value="12.5" />
+      </label>
+      <pre id="stats"></pre>
+      <p class="help">←→ steer · ↑ tuck (pole when slow) · ↓ snowplough · R restart · Space get up · G ghost · T take nearest lift · C first person / chase camera · hold V to look down at your skis</p>
+      <p class="help"><a href="./">← choose a place</a></p>
+      <footer id="attribution"></footer>
+    </aside>
+    <script type="module" src="/src/ski.ts"></script>
+  </body>
+</html>

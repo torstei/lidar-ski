@@ -1,0 +1,88 @@
+:root {
+  --bg: #1d1a17;
+  --panel: rgba(28, 26, 24, 0.88);
+  --text: #e8e2d8;
+  --muted: #a39a8c;
+  --accent: #d9a45b;
+  --line: rgba(255, 255, 255, 0.12);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+canvas[hidden], [hidden] { display: none !important; }
+
+#panel {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: 260px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  backdrop-filter: blur(6px);
+}
+
+section {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  display: grid;
+  gap: 6px;
+}
+
+label { display: grid; gap: 2px; color: var(--muted); }
+label span { color: var(--text); font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: center; gap: 6px; }
+label.row { color: var(--text); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+button {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 4px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover { background: rgba(255, 255, 255, 0.12); }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.tabs button { flex: 1; }
+.tabs button.on { background: var(--accent); color: #1d1a17; border-color: var(--accent); }
+.tabs.small { margin-bottom: 0; }
+
+#hover { min-height: 2.8em; }
+#stats { margin: 0; color: var(--muted); font-size: 11px; white-space: pre-wrap; }
+.help { margin: 0; color: var(--muted); font-size: 11px; }
+footer { color: var(--muted); font-size: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+
+@media (max-width: 600px) {
+  #panel { top: auto; bottom: 8px; right: 8px; left: 8px; width: auto; max-height: 45%; }
+}
+
+#walk.on { background: var(--accent); color: #1d1a17; border-color: var(--accent); }
+
+.help a { color: var(--accent); }
+

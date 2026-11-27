@@ -1,0 +1,16 @@
+{
+  "name": "lidar-ski",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build --manifest-path ../core/Cargo.toml --release --target wasm32-unknown-unknown && cp ../core/target/wasm32-unknown-unknown/release/lidar_ski_core.wasm public/",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && tsc --noEmit && vite build",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}
