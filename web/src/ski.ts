@@ -115,7 +115,8 @@ let run = runs[0];
 let phase: Phase = "ready";
 let clock = 0;
 let topSpeed = 0;
-let firstPerson = params.get("cam") === "first" || readCamera() === "first";
+// First person unless the URL or the last choice says chase.
+let firstPerson = (params.get("cam") ?? readCamera()) !== "chase";
 let steer = 0;
 const keys = new Set<string>();
 
