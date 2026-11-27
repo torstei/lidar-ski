@@ -54,6 +54,8 @@ Runs come from the named pistes in OpenStreetMap.
 
 ## Data and licences
 
+The code is under the [MIT License](LICENSE). The map data is not; it keeps its sources' licences:
+
 - Elevation and canopy height © [Kartverket](https://www.kartverket.no/), under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Pistes, lifts, roads, paths, streams and buildings ©

@@ -1,6 +1,7 @@
 {
   "name": "lidar-ski",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "wasm": "cargo build --manifest-path ../core/Cargo.toml --release --target wasm32-unknown-unknown && cp ../core/target/wasm32-unknown-unknown/release/lidar_ski_core.wasm public/",
