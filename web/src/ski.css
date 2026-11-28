@@ -123,3 +123,37 @@ select {
 }
 
 #vr { width: 100%; margin: 4px 0 8px; padding: 8px; font-weight: 700; }
+
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#touch .pad, #touch .bar { position: absolute; display: flex; gap: 12px; pointer-events: auto; touch-action: none; }
+#touch .steer { left: calc(16px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); }
+#touch .speed { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); flex-direction: column; }
+#touch .key {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(4px);
+}
+#touch .key.on { background: rgba(255, 255, 255, 0.4); }
+#touch .bar { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); gap: 8px; }
+#touch .bar button { min-width: 44px; height: 44px; font-size: 16px; background: rgba(20, 20, 20, 0.45); color: #fff; }
+
+/* On touch screens the panel opens from ☰, the HUD moves out of the steering pad's way. */
+body.touch #panel { display: none; }
+body.touch.menu-open #panel { display: block; top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: auto; right: 12px; width: min(300px, calc(100% - 24px)); max-height: calc(100% - 80px); }
+body.touch #hud { top: calc(12px + env(safe-area-inset-top)); left: calc(16px + env(safe-area-inset-left)); bottom: auto; }
+body.touch #speed { font-size: 40px; }
+body.touch #message { font-size: 24px; width: 90%; }

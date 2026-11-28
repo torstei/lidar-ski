@@ -1315,7 +1315,8 @@ export class RealView {
       if (k.has("e") || k.has("arrowright")) this.yaw -= dt;
     }
 
-    const dpr = devicePixelRatio;
+    // Beyond 2× the extra pixels cost a phone more frame rate than they add sharpness.
+    const dpr = Math.min(devicePixelRatio, 2);
     const w = Math.round(this.canvas.clientWidth * dpr), h = Math.round(this.canvas.clientHeight * dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;

@@ -6,6 +6,7 @@ import { RealView, SPRAY_FLOATS } from "./real";
 import { routeColour } from "./route";
 import { POLE_LENGTH, poles, skiPair, type PolePose } from "./skis";
 import { SEASON_DAY, sunPosition } from "./sun";
+import { isTouch, touchControls } from "./touch";
 import { Vr, vrSupported, type VrButton } from "./vr";
 import { INSTANCE_FLOATS, loadCore, World } from "./wasm";
 
@@ -114,6 +115,7 @@ runSelect.addEventListener("change", () => {
   } catch {
     // Storage unavailable; the run choice just isn't remembered.
   }
+  document.body.classList.remove("menu-open");
   restart();
 });
 
@@ -276,6 +278,9 @@ function showBest() {
   $("best").textContent = best !== null ? `best ${fmt(best)}` : run.finish ? "no time yet" : "";
 }
 
+/** The controls named in messages, as the player sees them. */
+const KEY = isTouch ? { up: "▲", getUp: "▲", restart: "↻" } : { up: "↑", getUp: "Space", restart: "R" };
+
 function message(text: string) {
   $("message").textContent = text;
 }
@@ -302,7 +307,7 @@ function restart() {
     : [];
   $("split").textContent = "";
   showBest();
-  message("↑ to push off");
+  message(`${KEY.up} to push off`);
 }
 
 function takeLift() {
@@ -318,7 +323,7 @@ function takeLift() {
   ghost = null;
   drawRoute(true);
   $("split").textContent = "";
-  message(`${nearest.name}: at the top\nfree skiing, R for a timed run`);
+  message(`${nearest.name}: at the top\nfree skiing, ${KEY.restart} for a timed run`);
 }
 
 addEventListener("keydown", (e) => {
@@ -359,6 +364,18 @@ function act(k: string) {
     phase = "running";
     message("");
   }
+}
+
+if (isTouch) {
+  document.body.classList.add("touch");
+  $("touch-help").hidden = false;
+  $("key-help").hidden = true;
+  touchControls(keys, (k) => {
+    audio.start();
+    if (k === "menu") document.body.classList.toggle("menu-open");
+    // ▲ also gets the skier up after a fall, as Space does on a keyboard.
+    else act(k === "arrowup" ? " " : k);
+  });
 }
 
 let vr: Vr | null = null;
@@ -677,7 +694,7 @@ function frame(t: number) {
     }
     if (s.crashed) {
       phase = "crashed";
-      message("Crashed!\nSpace to get up · R to restart");
+      message(`Crashed!\n${KEY.getUp} to get up · ${KEY.restart} to restart`);
     } else if (timed && run.finish && Math.hypot(s.x - run.finish[0], s.y - run.finish[1]) < FINISH_RADIUS_M) {
       phase = "finished";
       const best = loadBest();
@@ -688,7 +705,7 @@ function frame(t: number) {
         recording.push(clock, s.x, s.y, s.z, s.heading, roll, 1);
         saveGhost({ time: clock, splits, samples: new Float32Array(recording) });
       }
-      message(`${fmt(clock)}${vsGhost}${record ? "  new best!" : ""}\ntop speed ${(topSpeed * 3.6).toFixed(0)} km/h · R to go again`);
+      message(`${fmt(clock)}${vsGhost}${record ? "  new best!" : ""}\ntop speed ${(topSpeed * 3.6).toFixed(0)} km/h · ${KEY.restart} to go again`);
       showBest();
     }
   }

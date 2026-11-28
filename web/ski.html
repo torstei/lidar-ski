@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <title>lidar-ski</title>
     <link rel="stylesheet" href="/src/style.css" />
@@ -25,6 +25,22 @@
     </div>
     <div id="split"></div>
     <div id="message"></div>
+    <div id="touch" hidden>
+      <div class="pad steer">
+        <div class="key" data-hold="arrowleft">◀</div>
+        <div class="key" data-hold="arrowright">▶</div>
+      </div>
+      <div class="pad speed">
+        <div class="key" data-hold="arrowup">▲</div>
+        <div class="key" data-hold="arrowdown">▼</div>
+      </div>
+      <div class="bar">
+        <button data-tap="r" aria-label="Restart">↻</button>
+        <button data-tap="t" aria-label="Take the nearest lift">Lift</button>
+        <button data-tap="c" aria-label="Switch camera">Cam</button>
+        <button data-tap="menu" aria-label="Settings">☰</button>
+      </div>
+    </div>
     <aside id="panel">
       <label>Run
         <select id="run"></select>
@@ -34,7 +50,8 @@
       </label>
       <button id="vr" hidden>Enter VR</button>
       <pre id="stats"></pre>
-      <p class="help">←→ steer · ↑ tuck (pole when slow) · ↓ snowplough · R restart · Space get up · G ghost · T take nearest lift · P show or hide the piste lines · C first person / chase camera · hold V to look down at your skis</p>
+      <p class="help" id="touch-help" hidden>◀ ▶ steer · ▲ tuck (pole when slow), get up after a fall · ▼ snowplough · ↻ restart · Lift takes the nearest lift · Cam first person / chase camera</p>
+      <p class="help" id="key-help">←→ steer · ↑ tuck (pole when slow) · ↓ snowplough · R restart · Space get up · G ghost · T take nearest lift · P show or hide the piste lines · C first person / chase camera · hold V to look down at your skis</p>
       <p class="help" id="vr-help" hidden>In VR: thumbstick steers, forward or right trigger tucks, back or left trigger snowploughs · A get up · B restart · X take nearest lift · Y piste lines</p>
       <p class="help"><a href="./">← choose a place</a></p>
       <footer id="attribution"></footer>
