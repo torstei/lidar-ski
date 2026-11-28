@@ -1,4 +1,4 @@
-import { invert, lookAt, multiply, normalize, perspective, program, uniforms, type Vec3 } from "./gl";
+import { invert, lookAt, multiply, normalize, perspective, program, uniforms, type Mat4, type Vec3 } from "./gl";
 import { Cell, foliageAtlas } from "./foliage";
 import { birch, groundCover, house, IMPOSTOR_HALF, impostor, MESH_FLOATS, pine, rock, skier, spruce } from "./meshes";
 import { ROAD_FLOATS, roadMesh, streetFurniture } from "./roads";
@@ -564,6 +564,15 @@ function inView(m: Float32Array, b: readonly number[]) {
   return false;
 }
 
+/** One camera to draw: the whole canvas normally, or one eye of a headset. */
+export interface EyeView {
+  viewProj: Mat4;
+  eye: Vec3;
+  viewport: [number, number, number, number];
+  /** Pixels per metre at a distance of one metre, for sizing point sprites. */
+  pxPerM: number;
+}
+
 interface Instanced {
   vao: WebGLVertexArrayObject;
   /** Per-instance data. */
@@ -579,7 +588,7 @@ interface Instanced {
  * sky visibility, tree and house placements); this file uploads them and draws.
  */
 export class RealView {
-  private gl: WebGL2RenderingContext;
+  readonly gl: WebGL2RenderingContext;
   private terrainProg: WebGLProgram;
   private roadProg: WebGLProgram;
   private roads: { vao: WebGLVertexArrayObject | null; buffers: WebGLBuffer[]; count: number } = { vao: null, buffers: [], count: 0 };
@@ -628,6 +637,8 @@ export class RealView {
   private walking = false;
   /** When set, the game drives the camera and orbit/walk input is ignored. */
   cameraOverride: { eye: Vec3; target: Vec3; fov: number; up?: Vec3 } | null = null;
+  /** While in VR: the headset's framebuffer and its eyes, drawn in place of the camera. */
+  xr: { framebuffer: WebGLFramebuffer | null; views: EyeView[] } | null = null;
   private skierInst: Instanced;
   private walker = { x: 0, z: 0, yaw: 0, pitch: 0, stride: 0, speed: 0 };
   onWalkChange: (walking: boolean) => void = () => {};
@@ -1310,7 +1321,6 @@ export class RealView {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    gl.viewport(0, 0, w, h);
 
     let eye: Vec3, target: Vec3, near: number, far: number;
     let up: Vec3 = [0, 1, 0];
@@ -1337,7 +1347,25 @@ export class RealView {
       [near, far] = [Math.max(1, this.dist * 0.005), 60000];
     }
     const proj = perspective(fov, w / h, near, far);
-    const viewProj = multiply(proj, lookAt(eye, target, up));
+    const views: EyeView[] = this.xr?.views
+      ?? [{ viewProj: multiply(proj, lookAt(eye, target, up)), eye, viewport: [0, 0, w, h], pxPerM: h / (2 * Math.tan(fov / 2)) }];
+    if (this.impostorSeason !== this.opts.winter) {
+      gl.useProgram(this.instProg);
+      this.bakeImpostors(this.u.inst);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.xr?.framebuffer ?? null);
+    // Both eyes share one framebuffer, so each clears only its own half.
+    gl.enable(gl.SCISSOR_TEST);
+    for (const v of views) {
+      gl.viewport(...v.viewport);
+      gl.scissor(...v.viewport);
+      this.drawView(v, time);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+  }
+
+  private drawView({ viewProj, eye, pxPerM }: EyeView, time: number) {
+    const gl = this.gl;
     const L = this.lighting();
     const fog = this.opts.fog * 0.000025 * (this.opts.overcast ? 3 : 1);
     const common = (u: (n: string) => WebGLUniformLocation | null) => {
@@ -1420,12 +1448,6 @@ export class RealView {
     gl.bindTexture(gl.TEXTURE_2D, this.impostorTex);
     gl.uniform1i(ui("uImpostors"), 3);
     gl.uniform3fv(ui("uPalette"), SPECIES.flatMap((sp) => (this.opts.winter ? sp.winter : sp.summer)));
-    if (this.impostorSeason !== this.opts.winter) {
-      this.bakeImpostors(ui);
-      gl.viewport(0, 0, w, h);
-      gl.activeTexture(gl.TEXTURE3);
-      gl.bindTexture(gl.TEXTURE_2D, this.impostorTex);
-    }
     common(ui);
     gl.uniform1i(ui("uShade"), 1);
     gl.uniform1f(ui("uRoll"), 0);
@@ -1506,7 +1528,7 @@ export class RealView {
       const up = this.u.spray;
       common(up);
       gl.uniform1i(up("uShade"), 1);
-      gl.uniform1f(up("uPxPerM"), h / (2 * Math.tan(fov / 2)));
+      gl.uniform1f(up("uPxPerM"), pxPerM);
       gl.uniform1f(up("uMaxPoint"), this.maxPoint);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

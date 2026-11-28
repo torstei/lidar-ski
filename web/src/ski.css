@@ -121,3 +121,5 @@ select {
   from { transform: translateX(-100%); }
   to { transform: translateX(340%); }
 }
+
+#vr { width: 100%; margin: 4px 0 8px; padding: 8px; font-weight: 700; }

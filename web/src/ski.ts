@@ -6,6 +6,7 @@ import { RealView, SPRAY_FLOATS } from "./real";
 import { routeColour } from "./route";
 import { POLE_LENGTH, poles, skiPair, type PolePose } from "./skis";
 import { SEASON_DAY, sunPosition } from "./sun";
+import { Vr, vrSupported, type VrButton } from "./vr";
 import { INSTANCE_FLOATS, loadCore, World } from "./wasm";
 
 const LATITUDE = 60.12;
@@ -326,8 +327,15 @@ addEventListener("keydown", (e) => {
   if (k.startsWith("arrow") || k === " ") e.preventDefault();
   keys.add(k);
   audio.start();
+  act(k);
+});
+addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+addEventListener("blur", () => keys.clear());
+
+/** What a key does when pressed, beyond being held. */
+function act(k: string) {
   if (k === "r") restart();
-  if (k === "c") {
+  if (k === "c" && !vr) {
     firstPerson = !firstPerson;
     try {
       localStorage.setItem("ski-camera", firstPerson ? "first" : "chase");
@@ -351,9 +359,39 @@ addEventListener("keydown", (e) => {
     phase = "running";
     message("");
   }
+}
+
+let vr: Vr | null = null;
+/** The keys the controllers' face buttons stand in for. */
+const VR_KEYS: Record<VrButton, string> = { a: " ", b: "r", x: "t", y: "p" };
+const vrButton = $<HTMLButtonElement>("vr");
+vrSupported().then((ok) => {
+  vrButton.hidden = !ok;
+  $("vr-help").hidden = !ok;
 });
-addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-addEventListener("blur", () => keys.clear());
+vrButton.addEventListener("click", async () => {
+  if (vr) {
+    await vr.exit();
+    return;
+  }
+  audio.start();
+  const chosen = firstPerson;
+  try {
+    vr = await Vr.enter(real, (t) => frame(t), () => {
+      vr = null;
+      firstPerson = chosen;
+      vrButton.textContent = "Enter VR";
+      requestAnimationFrame(frame);
+    });
+  } catch (err) {
+    message(`VR couldn't start: ${err instanceof Error ? err.message : err}`);
+    return;
+  }
+  // The chase camera would carry the player around without their say; VR is always first person.
+  firstPerson = true;
+  vrButton.textContent = "Exit VR";
+  vrButton.blur();
+});
 
 function updateSun() {
   const hour = parseFloat($<HTMLInputElement>("time").value);
@@ -614,12 +652,14 @@ function frame(t: number) {
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000));
   last = t;
 
+  for (const b of vr?.presses() ?? []) act(VR_KEYS[b]);
+  const pad = vr?.input;
   const left = keys.has("arrowleft") || keys.has("a");
   const right = keys.has("arrowright") || keys.has("d");
-  const target = (right ? 1 : 0) - (left ? 1 : 0);
+  const target = Math.max(-1, Math.min(1, (right ? 1 : 0) - (left ? 1 : 0) + (pad?.steer ?? 0)));
   steer += (target - steer) * Math.min(1, dt * 8);
-  const tuck = keys.has("arrowup") || keys.has("w") ? 1 : 0;
-  const brake = keys.has("arrowdown") || keys.has("s") ? 1 : 0;
+  const tuck = keys.has("arrowup") || keys.has("w") || pad?.tuck ? 1 : 0;
+  const brake = keys.has("arrowdown") || keys.has("s") || pad?.brake ? 1 : 0;
 
   if (phase === "ready" && tuck) {
     phase = "running";
@@ -769,9 +809,14 @@ function frame(t: number) {
     eye = camPos;
     look = real.meshPoint(s.x + dir[0] * 4, s.y + dir[1] * 4, s.z + 0.8);
   }
-  // Rattle at speed on snow, more when the edges let go.
-  const shake = !s.airborne && !s.crashed ? (speedT * speedT * 0.04 + Math.min(0.05, s.slip * 0.01)) : 0;
-  eye = [eye[0] + (Math.random() - 0.5) * shake, eye[1] + (Math.random() - 0.5) * shake, eye[2] + (Math.random() - 0.5) * shake];
+  if (vr && fpDir) {
+    // Upright over the boots: leaning, pitching and shaking the view are left to the player's own head.
+    vr.place(real.meshPoint(s.x + fpDir[0] * 0.05, s.y + fpDir[1] * 0.05, s.z + fpEye), fpDir);
+  } else {
+    // Rattle at speed on snow, more when the edges let go.
+    const shake = !s.airborne && !s.crashed ? (speedT * speedT * 0.04 + Math.min(0.05, s.slip * 0.01)) : 0;
+    eye = [eye[0] + (Math.random() - 0.5) * shake, eye[1] + (Math.random() - 0.5) * shake, eye[2] + (Math.random() - 0.5) * shake];
+  }
   real.cameraOverride = { eye, target: look, fov, up };
   real.frame(t);
 
@@ -784,7 +829,8 @@ function frame(t: number) {
     fpsAt = t;
     $("stats").textContent = `${fps.toFixed(0)} fps · ${real.treeCount.toLocaleString()} trees${s.airborne ? " · airborne" : ""}`;
   }
-  requestAnimationFrame(frame);
+  // In VR the headset calls each frame instead.
+  if (!vr) requestAnimationFrame(frame);
 }
 
 await loading.step("Casting shadows…", 0.95);
