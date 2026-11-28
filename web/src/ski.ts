@@ -1,5 +1,7 @@
 import type { Vec3 } from "./gl";
 import { loadMap, type Feature } from "./map";
+import { loadingScreen } from "./loading";
+import { PLACES } from "./places";
 import { RealView, SPRAY_FLOATS } from "./real";
 import { routeColour } from "./route";
 import { POLE_LENGTH, poles, skiPair, type PolePose } from "./skis";
@@ -11,10 +13,25 @@ const FINISH_RADIUS_M = 25;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
-const [core, map] = await Promise.all([loadCore("lidar_ski_core.wasm"), loadMap(params.get("map") ?? "varingskollen")]);
+const mapName = params.get("map") ?? "varingskollen";
+const loading = loadingScreen();
+loading.title(PLACES.find((p) => p.map === mapName)?.title ?? mapName);
+// Rough shares of the wait on a big map, so the bar moves about evenly.
+await loading.step("Downloading the map…", null);
+const [core, map] = await Promise.all([loadCore("lidar_ski_core.wasm"), loadMap(mapName)]).catch((err) => {
+  loading.fail(`the map "${mapName}" couldn't be downloaded`);
+  throw err;
+});
+await loading.step("Shading the terrain…", 0.3);
 const world = new World(core, map);
+await loading.step("Building the slopes…", 0.6);
 const real = new RealView($("real"), world, false);
-real.setOptions({ exag: 1, treeDensity: 1.5, winter: true, fog: 0.5 }, { mesh: true, albedo: true, objects: true });
+const viewOptions = { exag: 1, treeDensity: 1.5, winter: true, fog: 0.5 };
+real.setOptions(viewOptions, { mesh: true });
+await loading.step("Laying the snow…", 0.65);
+real.setOptions(viewOptions, { albedo: true });
+await loading.step("Growing the forest…", 0.8);
+real.setOptions(viewOptions, { objects: true });
 document.title = `${map.title} · lidar-ski`;
 $("attribution").textContent = `${map.title} · ${map.width}×${map.height} × ${map.cellM} m · ${map.attribution}`;
 
@@ -770,6 +787,8 @@ function frame(t: number) {
   requestAnimationFrame(frame);
 }
 
+await loading.step("Casting shadows…", 0.95);
 updateSun();
 restart();
 requestAnimationFrame(frame);
+await loading.done();

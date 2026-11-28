@@ -70,3 +70,54 @@ select {
   border-radius: 5px;
   cursor: crosshair;
 }
+
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: linear-gradient(#25303a, var(--bg) 70%);
+  text-align: center;
+  transition: opacity 0.4s;
+}
+
+#loading.gone { opacity: 0; pointer-events: none; }
+#loading h1 { margin: 0 0 12px; font-size: 36px; }
+#loading p { margin: 0; font-size: 15px; }
+#loading .hint { margin-top: 18px; max-width: 42ch; font-size: 13px; color: var(--muted); }
+#loading.failed #loading-step { color: var(--accent); }
+#loading.failed .track, #loading.failed .hint { display: none; }
+#loading .back { display: none; margin-top: 18px; }
+#loading.failed .back { display: block; }
+#loading .back a { color: var(--accent); }
+
+#loading .track {
+  width: min(320px, 80vw);
+  height: 6px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+#loading-bar {
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+
+/* No measure of how far along: a short bar sweeping across. */
+#loading-bar.busy {
+  width: 30%;
+  animation: sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(340%); }
+}
