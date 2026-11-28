@@ -12,13 +12,14 @@ Places so far:
 - **Kvitfjell**: the 1994 Olympic downhill and the rest of the resort, Vesleseter included, on
   3 m cells.
 
-Each named piste is a run, from the top station of its lift (or the top of the piste) to its lowest
-point. The page keeps your best time and a ghost of that run in your browser.
+Each named piste is a run, from its highest point to its lowest, marked on the snow by a dashed line
+in the piste's colour. The page keeps your best time and a ghost of that run in your browser.
 
 ## Controls
 
 ←→ steer · ↑ tuck (pole when slow) · ↓ snowplough · R restart · Space get up · G ghost ·
-T take the nearest lift · C first person / chase camera · hold V to look down at your skis
+T take the nearest lift · P show or hide the run's line · C first person / chase camera ·
+hold V to look down at your skis
 
 It needs a computer with a keyboard and a browser with WebGL2.
 

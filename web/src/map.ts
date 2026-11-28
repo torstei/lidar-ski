@@ -25,6 +25,8 @@ export interface Feature {
   kind: string;
   name?: string;
   difficulty?: string;
+  /** A closed outline of an area rather than a line along it. */
+  area?: boolean;
   /** Roads: paved width in metres, centre and edge lines guessed from the class, and whether it is a bridge. */
   width?: number;
   marked?: boolean;

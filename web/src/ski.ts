@@ -1,14 +1,13 @@
 import type { Vec3 } from "./gl";
 import { loadMap, type Feature } from "./map";
 import { RealView, SPRAY_FLOATS } from "./real";
+import { routeColour } from "./route";
 import { POLE_LENGTH, poles, skiPair, type PolePose } from "./skis";
 import { SEASON_DAY, sunPosition } from "./sun";
 import { INSTANCE_FLOATS, loadCore, World } from "./wasm";
 
 const LATITUDE = 60.12;
 const FINISH_RADIUS_M = 25;
-/** A piste whose top is this close to a higher lift station starts at the station. */
-const LIFT_TOP_REACH_M = 250;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const params = new URLSearchParams(location.search);
@@ -25,6 +24,8 @@ const elevationAt = ([x, y]: [number, number]) => world.heightAt(x / map.cellM, 
 
 interface Run {
   name: string;
+  /** The piste's name in the map, for runs that follow one. */
+  piste?: string;
   start: [number, number];
   heading: number;
   finish: [number, number] | null;
@@ -39,29 +40,23 @@ function fallLine([x, y]: [number, number]) {
 }
 
 /**
- * One run per piste name, finishing at its lowest point. It starts at the top station of a
- * nearby higher lift, facing the piste, or else at the piste's highest point.
+ * One run per piste name, from its highest point to its lowest, starting off facing along the
+ * piste.
  */
 function buildRuns(features: Feature[]): Run[] {
   const lifts = liftLines();
-  const byName = new Map<string, [number, number][]>();
+  const byName = new Map<string, [number, number][][]>();
   for (const f of features) {
     if (f.kind !== "piste" || !f.name) continue;
-    byName.set(f.name, [...(byName.get(f.name) ?? []), ...f.pts.map(toMetres)]);
+    byName.set(f.name, [...(byName.get(f.name) ?? []), f.pts.map(toMetres)]);
   }
   const runs: Run[] = [];
-  for (const [name, pts] of byName) {
-    const sorted = [...pts].sort((a, b) => elevationAt(b) - elevationAt(a));
+  for (const [name, lines] of byName) {
+    const sorted = lines.flat().sort((a, b) => elevationAt(b) - elevationAt(a));
     const [top, bottom] = [sorted[0], sorted[sorted.length - 1]];
-    const station = lifts
-      .map((l) => l.top)
-      .filter((t) => elevationAt(t) > elevationAt(top) && Math.hypot(t[0] - top[0], t[1] - top[1]) < LIFT_TOP_REACH_M)
-      .sort((a, b) => elevationAt(b) - elevationAt(a))[0];
-    const start = station ?? top;
-    const heading = station ? Math.atan2(top[1] - station[1], top[0] - station[0]) : fallLine(top);
-    const drop = elevationAt(start) - elevationAt(bottom);
+    const drop = elevationAt(top) - elevationAt(bottom);
     if (drop < 20) continue;
-    runs.push({ name: `${name} (${drop.toFixed(0)} m drop)`, start, heading, finish: bottom });
+    runs.push({ name: `${name} (${drop.toFixed(0)} m drop)`, piste: name, start: top, heading: headingDown(lines, top), finish: bottom });
   }
   runs.sort((a, b) => a.name.localeCompare(b.name, "nb"));
   if (lifts.length) {
@@ -69,6 +64,18 @@ function buildRuns(features: Feature[]): Run[] {
     runs.push({ name: "Free ride from the top lift", start: top, heading: fallLine(top), finish: null });
   }
   return runs;
+}
+
+/** Direction from `top` to the lower of its neighbours on the piste, or the fall line. */
+function headingDown(lines: [number, number][][], top: [number, number]) {
+  for (const line of lines) {
+    const i = line.indexOf(top);
+    if (i < 0) continue;
+    const next = [line[i - 1], line[i + 1]].filter((p) => p && Math.hypot(p[0] - top[0], p[1] - top[1]) > 1)
+      .sort((a, b) => elevationAt(a) - elevationAt(b))[0];
+    if (next) return Math.atan2(next[1] - top[1], next[0] - top[0]);
+  }
+  return fallLine(top);
 }
 
 function liftLines() {
@@ -118,14 +125,29 @@ let topSpeed = 0;
 // First person unless the URL or the last choice says chase.
 let firstPerson = (params.get("cam") ?? readCamera()) !== "chase";
 let steer = 0;
+let showRoute = readStored("ski-route") !== "off";
 const keys = new Set<string>();
 
 function readCamera() {
+  return readStored("ski-camera");
+}
+
+function readStored(key: string) {
   try {
-    return localStorage.getItem("ski-camera");
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
+}
+
+/** The selected run's pistes as a line on the snow, in their difficulty colour, while P has it on. */
+function drawRoute() {
+  const pistes = map.features?.filter((f) => f.kind === "piste" && f.name === run.piste && !f.area && f.pts.length > 1) ?? [];
+  if (!showRoute || !pistes.length) {
+    real.setRoute(null);
+    return;
+  }
+  real.setRoute(pistes.map((f) => f.pts.map(toMetres)), routeColour(pistes.find((f) => f.difficulty)?.difficulty));
 }
 
 function bestKey() {
@@ -237,6 +259,7 @@ function message(text: string) {
 
 function restart() {
   run = runs[Number(runSelect.value)] ?? runs[0];
+  drawRoute();
   world.skiReset(run.start[0], run.start[1], run.heading);
   phase = "ready";
   clock = 0;
@@ -291,6 +314,15 @@ addEventListener("keydown", (e) => {
   }
   if (k === "g") showGhost = !showGhost;
   if (k === "t") takeLift();
+  if (k === "p") {
+    showRoute = !showRoute;
+    drawRoute();
+    try {
+      localStorage.setItem("ski-route", showRoute ? "on" : "off");
+    } catch {
+      // Storage unavailable; the choice just isn't remembered.
+    }
+  }
   if (k === " " && phase === "crashed") {
     world.skiGetUp();
     phase = "running";
