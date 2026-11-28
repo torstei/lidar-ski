@@ -13,12 +13,13 @@ Places so far:
   3 m cells.
 
 Each named piste is a run, from its highest point to its lowest, marked on the snow by a dashed line
-in the piste's colour. The page keeps your best time and a ghost of that run in your browser.
+in the piste's colour. The page keeps your best time and a ghost of that run in your browser. Free
+skiing, from the top lift or after taking a lift, shows every piste in its own colour.
 
 ## Controls
 
 ←→ steer · ↑ tuck (pole when slow) · ↓ snowplough · R restart · Space get up · G ghost ·
-T take the nearest lift · P show or hide the run's line · C first person / chase camera ·
+T take the nearest lift · P show or hide the piste lines · C first person / chase camera ·
 hold V to look down at your skis
 
 It needs a computer with a keyboard and a browser with WebGL2.

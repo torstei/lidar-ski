@@ -2,7 +2,7 @@ import { invert, lookAt, multiply, normalize, perspective, program, uniforms, ty
 import { Cell, foliageAtlas } from "./foliage";
 import { birch, groundCover, house, IMPOSTOR_HALF, impostor, MESH_FLOATS, pine, rock, skier, spruce } from "./meshes";
 import { ROAD_FLOATS, roadMesh, streetFurniture } from "./roads";
-import { routeMesh } from "./route";
+import { routeMesh, type RouteLine } from "./route";
 import { INSTANCE_FLOATS, type World } from "./wasm";
 
 export interface RealOptions {
@@ -890,8 +890,8 @@ export class RealView {
     if (map.street) this.furniture = this.roadBuffers(streetFurniture(map.street, map.cellM, surface, toMesh));
   }
 
-  /** A dashed line on the ground along each polyline (physics metres), or none. */
-  setRoute(lines: [number, number][][] | null, colour: Vec3 = [1, 0.5, 0]) {
+  /** Dashed lines on the ground, or none. */
+  setRoute(lines: RouteLine[] | null) {
     const gl = this.gl;
     for (const b of this.route.buffers) gl.deleteBuffer(b);
     if (this.route.vao) gl.deleteVertexArray(this.route.vao);
@@ -899,7 +899,7 @@ export class RealView {
     if (!lines?.length) return;
     const { map } = this.world;
     const surface = (x: number, y: number) => this.world.surfaceHeight(x / map.cellM, y / map.cellM);
-    this.route = this.roadBuffers(routeMesh(lines, colour, surface, (x, y, z) => this.meshPoint(x, y, z)));
+    this.route = this.roadBuffers(routeMesh(lines, surface, (x, y, z) => this.meshPoint(x, y, z)));
   }
 
   private roadBuffers({ vertices, indices }: { vertices: Float32Array; indices: Uint32Array }) {

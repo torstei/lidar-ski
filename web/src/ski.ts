@@ -140,14 +140,19 @@ function readStored(key: string) {
   }
 }
 
-/** The selected run's pistes as a line on the snow, in their difficulty colour, while P has it on. */
-function drawRoute() {
-  const pistes = map.features?.filter((f) => f.kind === "piste" && f.name === run.piste && !f.area && f.pts.length > 1) ?? [];
-  if (!showRoute || !pistes.length) {
+/**
+ * While P has it on: the selected run's piste as a line on the snow in its difficulty colour, or
+ * every piste in its own colour when skiing freely.
+ */
+function drawRoute(all = !run.piste) {
+  const lines = (map.features ?? []).filter((f) => f.kind === "piste" && !f.area && f.pts.length > 1 && (all || f.name === run.piste));
+  if (!showRoute || !lines.length) {
     real.setRoute(null);
     return;
   }
-  real.setRoute(pistes.map((f) => f.pts.map(toMetres)), routeColour(pistes.find((f) => f.difficulty)?.difficulty));
+  // A run takes one colour, even where the map marks only some of its parts.
+  const runColour = routeColour(lines.find((f) => f.difficulty)?.difficulty);
+  real.setRoute(lines.map((f) => ({ pts: f.pts.map(toMetres), colour: all ? routeColour(f.difficulty) : runColour })));
 }
 
 function bestKey() {
@@ -293,6 +298,7 @@ function takeLift() {
   camPos = null;
   timed = false;
   ghost = null;
+  drawRoute(true);
   $("split").textContent = "";
   message(`${nearest.name}: at the top\nfree skiing, R for a timed run`);
 }
@@ -316,7 +322,7 @@ addEventListener("keydown", (e) => {
   if (k === "t") takeLift();
   if (k === "p") {
     showRoute = !showRoute;
-    drawRoute();
+    drawRoute(!timed || !run.piste);
     try {
       localStorage.setItem("ski-route", showRoute ? "on" : "off");
     } catch {

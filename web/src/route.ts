@@ -21,11 +21,17 @@ const UNKNOWN: Vec3 = [0.95, 0.5, 0.05];
 
 export const routeColour = (difficulty: string | undefined): Vec3 => (difficulty && COLOURS[difficulty]) || UNKNOWN;
 
+/** A polyline in physics metres and the colour to draw it in. */
+export interface RouteLine {
+  pts: [number, number][];
+  colour: Vec3;
+}
+
 /**
- * A dashed line draped over the ground along each polyline (physics metres), as road-shader
- * triangles. `surface` gives the ground height at physics metres; `toMesh` maps to mesh space.
+ * A dashed line draped over the ground along each polyline, as road-shader triangles.
+ * `surface` gives the ground height at physics metres; `toMesh` maps to mesh space.
  */
-export function routeMesh(lines: [number, number][][], colour: Vec3,
+export function routeMesh(lines: RouteLine[],
   surface: (x: number, y: number) => number, toMesh: (x: number, y: number, z: number) => Vec3) {
   const verts: number[] = [];
   const idx: number[] = [];
@@ -37,7 +43,7 @@ export function routeMesh(lines: [number, number][][], colour: Vec3,
     const l = Math.hypot(...n) || 1;
     return [n[0] / l, n[1] / l, n[2] / l];
   };
-  for (const line of lines) {
+  for (const { pts: line, colour } of lines) {
     // Stations every STEP_M along the line, with the distance run so far.
     const pts: [number, number, number][] = [];
     let run = 0;
