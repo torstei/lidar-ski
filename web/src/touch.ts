@@ -43,6 +43,15 @@ export function touchControls(keys: Set<string>, onPress: (key: string) => void)
   for (const type of ["pointerup", "pointercancel"]) {
     root.addEventListener(type, (e) => sync((e as PointerEvent).pointerId, null, true));
   }
+  // Two thumbs moving apart as they steer read as a pinch to Safari, which ignores touch-action
+  // across two elements; nothing on the page zooms, and only the settings panel scrolls.
+  const panel = document.getElementById("panel")!;
+  const still = (e: Event) => e.preventDefault();
+  for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, still);
+  document.addEventListener("touchmove", (e) => {
+    if (e.touches.length > 1 || !panel.contains(e.target as Node)) e.preventDefault();
+  }, { passive: false });
+  for (const pad of root.querySelectorAll(".pad")) pad.addEventListener("touchstart", still, { passive: false });
   for (const el of root.querySelectorAll<HTMLElement>("[data-tap]")) {
     el.addEventListener("click", () => onPress(el.dataset.tap!));
   }
