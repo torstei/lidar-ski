@@ -367,6 +367,9 @@ function act(k: string) {
 }
 
 if (isTouch) {
+  // Safari lets sound start only from a touchend or click, not from the pointerdown that
+  // presses a button, and suspends it again when the page is left.
+  for (const type of ["touchend", "click"]) addEventListener(type, () => audio.start(), true);
   document.body.classList.add("touch");
   $("touch-help").hidden = false;
   $("key-help").hidden = true;
@@ -431,8 +434,15 @@ const audio = (() => {
   let wind: GainNode, windFilter: BiquadFilterNode, scrape: GainNode;
   return {
     start() {
-      if (ctx) return;
+      if (ctx) {
+        if (ctx.state !== "running") void ctx.resume();
+        return;
+      }
+      // Without this, iOS mutes web audio whenever the phone's silent switch is on.
+      const session = (navigator as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = "playback";
       ctx = new AudioContext();
+      if (ctx.state !== "running") void ctx.resume();
       const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
