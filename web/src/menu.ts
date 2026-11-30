@@ -1,3 +1,4 @@
+import { padMenu } from "./gamepad";
 import { PLACES } from "./places";
 
 const list = document.getElementById("places")!;
@@ -56,3 +57,5 @@ if (!gl || touchOnly) {
     ? "This browser has no WebGL2, which the game needs. Try a recent Chrome, Firefox or Safari on a computer."
     : "The game is played with a keyboard, so it needs a computer rather than a phone or tablet.";
 }
+
+padMenu();

@@ -6,6 +6,7 @@ import { RealView, SPRAY_FLOATS } from "./real";
 import { routeColour } from "./route";
 import { POLE_LENGTH, poles, skiPair, type PolePose } from "./skis";
 import { SEASON_DAY, sunPosition } from "./sun";
+import { Controller } from "./gamepad";
 import { isTouch, touchControls } from "./touch";
 import { Vr, vrSupported, type VrButton } from "./vr";
 import { INSTANCE_FLOATS, loadCore, World } from "./wasm";
@@ -280,6 +281,8 @@ function showBest() {
 
 /** The controls named in messages, as the player sees them. */
 const KEY = isTouch ? { up: "▲", getUp: "▲", restart: "↻" } : { up: "↑", getUp: "Space", restart: "R" };
+const PAD_KEY = { up: "A", getUp: "A", restart: "B" };
+const keyName = (k: keyof typeof KEY) => (controller.connected ? PAD_KEY : KEY)[k];
 
 function message(text: string) {
   $("message").textContent = text;
@@ -307,7 +310,7 @@ function restart() {
     : [];
   $("split").textContent = "";
   showBest();
-  message(`${KEY.up} to push off`);
+  message(`${keyName("up")} to push off`);
 }
 
 function takeLift() {
@@ -323,7 +326,7 @@ function takeLift() {
   ghost = null;
   drawRoute(true);
   $("split").textContent = "";
-  message(`${nearest.name}: at the top\nfree skiing, ${KEY.restart} for a timed run`);
+  message(`${nearest.name}: at the top\nfree skiing, ${keyName("restart")} for a timed run`);
 }
 
 addEventListener("keydown", (e) => {
@@ -379,6 +382,21 @@ if (isTouch) {
     // ▲ also gets the skier up after a fall, as Space does on a keyboard.
     else act(k === "arrowup" ? " " : k);
   });
+}
+
+const controller = new Controller(() => $("panel"), (open) => {
+  if (isTouch) document.body.classList.toggle("menu-open", open);
+}, () => {
+  $("pad-help").hidden = false;
+  $("key-help").hidden = true;
+  if (phase === "ready" && timed) message(`${PAD_KEY.up} to push off`);
+});
+
+/** Moves the run choice by one, as picking it in the panel does. */
+function shiftRun(by: number) {
+  const i = (Number(runSelect.value) + by + runs.length) % runs.length;
+  runSelect.value = String(i);
+  runSelect.dispatchEvent(new Event("change"));
 }
 
 let vr: Vr | null = null;
@@ -680,13 +698,20 @@ function frame(t: number) {
   last = t;
 
   for (const b of vr?.presses() ?? []) act(VR_KEYS[b]);
+  controller.poll();
+  for (const k of controller.takePresses()) {
+    audio.start();
+    if (k === "prev-run" || k === "next-run") shiftRun(k === "next-run" ? 1 : -1);
+    else act(k);
+  }
   const pad = vr?.input;
+  const gp = controller.input;
   const left = keys.has("arrowleft") || keys.has("a");
   const right = keys.has("arrowright") || keys.has("d");
-  const target = Math.max(-1, Math.min(1, (right ? 1 : 0) - (left ? 1 : 0) + (pad?.steer ?? 0)));
+  const target = Math.max(-1, Math.min(1, (right ? 1 : 0) - (left ? 1 : 0) + (pad?.steer ?? 0) + gp.steer));
   steer += (target - steer) * Math.min(1, dt * 8);
-  const tuck = keys.has("arrowup") || keys.has("w") || pad?.tuck ? 1 : 0;
-  const brake = keys.has("arrowdown") || keys.has("s") || pad?.brake ? 1 : 0;
+  const tuck = keys.has("arrowup") || keys.has("w") || pad?.tuck || gp.tuck ? 1 : 0;
+  const brake = keys.has("arrowdown") || keys.has("s") || pad?.brake || gp.brake ? 1 : 0;
 
   if (phase === "ready" && tuck) {
     phase = "running";
@@ -704,7 +729,7 @@ function frame(t: number) {
     }
     if (s.crashed) {
       phase = "crashed";
-      message(`Crashed!\n${KEY.getUp} to get up · ${KEY.restart} to restart`);
+      message(`Crashed!\n${keyName("getUp")} to get up · ${keyName("restart")} to restart`);
     } else if (timed && run.finish && Math.hypot(s.x - run.finish[0], s.y - run.finish[1]) < FINISH_RADIUS_M) {
       phase = "finished";
       const best = loadBest();
@@ -715,7 +740,7 @@ function frame(t: number) {
         recording.push(clock, s.x, s.y, s.z, s.heading, roll, 1);
         saveGhost({ time: clock, splits, samples: new Float32Array(recording) });
       }
-      message(`${fmt(clock)}${vsGhost}${record ? "  new best!" : ""}\ntop speed ${(topSpeed * 3.6).toFixed(0)} km/h · ${KEY.restart} to go again`);
+      message(`${fmt(clock)}${vsGhost}${record ? "  new best!" : ""}\ntop speed ${(topSpeed * 3.6).toFixed(0)} km/h · ${keyName("restart")} to go again`);
       showBest();
     }
   }
@@ -789,7 +814,7 @@ function frame(t: number) {
     const wantEye = s.crashed ? 0.5 : tuck && s.speed > 3 ? 1.15 : brake ? 1.45 : 1.6;
     fpEye += (wantEye - fpEye) * Math.min(1, dt * 5);
     // The head sits just ahead of the boots, in an athletic stance, and further forward to glance down.
-    fpGlance += ((keys.has("v") ? 1 : 0) - fpGlance) * Math.min(1, dt * 7);
+    fpGlance += ((keys.has("v") || gp.glance ? 1 : 0) - fpGlance) * Math.min(1, dt * 7);
     // The upper body leans into the turn as one piece, about half as far as the balance lean.
     const tilt = Math.asin(0.5 * Math.sin(roll));
     const body = bodyFrame(fpDir, tilt);
