@@ -1,0 +1,13 @@
+# Snowplough: tips together, tails apart, knees in, sitting back a little.
+shin = 22
+thigh = 38
+torso = 28
+head_up = 20
+arm = 30
+fore = 60
+elbow_y = 0.22
+hand_y = 0.25
+pole_back = 33
+pole_y = 0.31
+stance = 0.11
+plough = 12

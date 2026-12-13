@@ -1,6 +1,6 @@
 import { invert, lookAt, multiply, normalize, perspective, program, uniforms, type Mat4, type Vec3 } from "./gl";
 import { Cell, foliageAtlas } from "./foliage";
-import { birch, groundCover, house, IMPOSTOR_HALF, impostor, MESH_FLOATS, pine, rock, skier, spruce } from "./meshes";
+import { birch, groundCover, house, IMPOSTOR_HALF, impostor, MESH_FLOATS, pine, rock, spruce } from "./meshes";
 import { ROAD_FLOATS, roadMesh, streetFurniture } from "./roads";
 import { routeMesh, type RouteLine } from "./route";
 import { INSTANCE_FLOATS, type World } from "./wasm";
@@ -686,8 +686,8 @@ export class RealView {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this.houses = this.instanced(house());
-    this.skierInst = this.instanced(skier());
-    this.ghost = this.instanced(skier());
+    this.skierInst = this.instanced(new Float32Array(0));
+    this.ghost = this.instanced(new Float32Array(0));
     this.nearMesh = this.instanced(new Float32Array(0));
     this.spray = this.sprayBuffer();
     this.maxPoint = (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array)[1];
@@ -697,13 +697,11 @@ export class RealView {
 
   /**
    * One skier instance (see `INSTANCE_FLOATS`), or null to hide it. `roll` tilts the body
-   * about its direction of travel, in radians, positive to the skier's right.
+   * about its direction of travel, in radians, positive to the skier's right. `mesh` replaces the
+   * skier's model (see `SkierModel`); there is none until one is given.
    */
-  setSkier(instance: Float32Array | null, roll = 0) {
-    const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.skierInst.buffer);
-    if (instance) gl.bufferData(gl.ARRAY_BUFFER, instance, gl.DYNAMIC_DRAW);
-    this.skierInst.count = instance ? 1 : 0;
+  setSkier(instance: Float32Array | null, roll = 0, mesh?: Float32Array) {
+    this.placeOne(this.skierInst, instance, mesh);
     this.skierRoll = roll;
   }
 
@@ -723,12 +721,21 @@ export class RealView {
   }
 
   /** A see-through rival skier, like `setSkier`. */
-  setGhost(instance: Float32Array | null, roll = 0) {
-    const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ghost.buffer);
-    if (instance) gl.bufferData(gl.ARRAY_BUFFER, instance, gl.DYNAMIC_DRAW);
-    this.ghost.count = instance ? 1 : 0;
+  setGhost(instance: Float32Array | null, roll = 0, mesh?: Float32Array) {
+    this.placeOne(this.ghost, instance, mesh);
     this.ghostRoll = roll;
+  }
+
+  private placeOne(inst: Instanced, instance: Float32Array | null, mesh?: Float32Array) {
+    const gl = this.gl;
+    if (mesh) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, inst.meshBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.DYNAMIC_DRAW);
+      inst.vertices = mesh.length / MESH_FLOATS;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst.buffer);
+    if (instance) gl.bufferData(gl.ARRAY_BUFFER, instance, gl.DYNAMIC_DRAW);
+    inst.count = instance && inst.vertices ? 1 : 0;
   }
 
   /** Snow spray particles: `count` records of `SPRAY_FLOATS` in mesh space. */

@@ -322,30 +322,3 @@ export function house(): Float32Array {
   return b.build();
 }
 
-/** A skier facing +x, about 1.75 m tall, skis 1.7 m long. */
-export function skier(): Float32Array {
-  const b = new Builder();
-  const box = (c: Vec3, size: Vec3, col: Colour, lean = 0) => {
-    const [hx, hy, hz] = [size[0] / 2, size[1] / 2, size[2] / 2];
-    // Leaning forward: the top of the box shifts along +x.
-    const p = (sx: number, sy: number, sz: number): Vec3 => [c[0] + sx * hx + (sy > 0 ? lean : 0), c[1] + sy * hy, c[2] + sz * hz];
-    const v = [p(-1, -1, -1), p(1, -1, -1), p(1, 1, -1), p(-1, 1, -1), p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)];
-    const centre: Vec3 = [c[0] + lean / 2, c[1], c[2]];
-    for (const [a, bb, cc, d] of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]]) {
-      b.tri(v[a], v[bb], v[cc], col, centre);
-      b.tri(v[a], v[cc], v[d], col, centre);
-    }
-  };
-  const [jacket, pants, skin, ski, boot]: Colour[] = [[0.75, 0.12, 0.1], [0.12, 0.13, 0.18], [0.85, 0.65, 0.5], [0.95, 0.8, 0.1], [0.1, 0.1, 0.1]];
-  for (const z of [-0.13, 0.13]) {
-    box([0.05, 0.02, z], [1.7, 0.03, 0.09], ski);
-    box([0, 0.12, z], [0.28, 0.2, 0.12], boot);
-    box([0.05, 0.5, z], [0.16, 0.6, 0.15], pants, 0.12);
-    box([0.25, 1.05, z * 2.2], [0.1, 0.5, 0.09], jacket, 0.1);
-    box([0.42, 0.62, z * 2.6], [0.02, 1.1, 0.02], boot, -0.25);
-  }
-  box([0.12, 1.12, 0], [0.26, 0.55, 0.4], jacket, 0.15);
-  box([0.33, 1.52, 0], [0.22, 0.24, 0.2], skin);
-  box([0.33, 1.65, 0], [0.25, 0.08, 0.23], [0.95, 0.95, 0.95]);
-  return b.build();
-}

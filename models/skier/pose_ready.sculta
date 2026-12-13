@@ -1,0 +1,13 @@
+# Ready stance: knees and ankles flexed, hands forward.
+shin = 28        # shin lean forward from vertical
+thigh = 40       # thigh lean back from vertical
+torso = 38       # torso lean forward from vertical
+head_up = 25     # head tilted back from the torso line, to look ahead
+arm = 25         # upper arm forward from hanging straight down
+fore = 70        # forearm forward from hanging straight down
+elbow_y = 0.22   # elbows out from the centre line
+hand_y = 0.25    # hands out from the centre line
+pole_back = 37   # pole tip back from straight down below the hand
+pole_y = 0.31    # pole tips out from the centre line
+stance = 0.11    # half the distance between the feet
+plough = 0       # ski tips turned in, degrees per ski

@@ -54,6 +54,17 @@ To add a place, give it a preset in `AREAS` in `tools/fetch_area.py` (a name, a 
 box in UTM 33N / EPSG:25833 and a cell size), generate it, and list it in `web/src/places.ts`.
 Runs come from the named pistes in OpenStreetMap.
 
+## The skier
+
+The skier is modelled in [sculta](https://github.com/wrong-nebula/sculta): `models/skier/skier.sculta`
+places the body parts from joint angles, and each `pose_*.sculta` sets the angles for one pose
+(ready, tuck, snowplough). The game blends between the poses vertex by vertex. The packed model,
+`web/public/skier.bin`, is committed; after changing the model, rebuild it with
+
+    SCULTA=/path/to/sculta tools/pack_skier.py
+
+which needs numpy. To preview one pose: `cat models/skier/pose_tuck.sculta models/skier/skier.sculta | sculta render --scene --view quad --out tuck.png -`.
+
 ## Data and licences
 
 The code is under the [MIT License](LICENSE). The map data is not; it keeps its sources' licences:
