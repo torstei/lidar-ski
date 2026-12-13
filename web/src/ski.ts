@@ -9,6 +9,7 @@ import { SEASON_DAY, sunPosition } from "./sun";
 import { Controller } from "./gamepad";
 import { isTouch, touchControls } from "./touch";
 import { Vr, vrSupported, type VrButton } from "./vr";
+import { SkierModel } from "./skier";
 import { INSTANCE_FLOATS, loadCore, World } from "./wasm";
 
 const LATITUDE = 60.12;
@@ -21,7 +22,7 @@ const loading = loadingScreen();
 loading.title(PLACES.find((p) => p.map === mapName)?.title ?? mapName);
 // Rough shares of the wait on a big map, so the bar moves about evenly.
 await loading.step("Downloading the map…", null);
-const [core, map] = await Promise.all([loadCore("lidar_ski_core.wasm"), loadMap(mapName)]).catch((err) => {
+const [core, map, skierModel] = await Promise.all([loadCore("lidar_ski_core.wasm"), loadMap(mapName), SkierModel.load("skier.bin")]).catch((err) => {
   loading.fail(`the map "${mapName}" couldn't be downloaded`);
   throw err;
 });
@@ -197,13 +198,17 @@ function saveBest(t: number) {
   }
 }
 
-/** A recorded run: `GHOST_FLOATS` per sample of clock, x, y, z, heading, roll, height scale. */
+/**
+ * A recorded run: `GHOST_FLOATS` per sample of clock, x, y, z, heading, roll, and tuck as a
+ * height scale from 1 upright to `TUCK_HEIGHT` tucked, the form saved ghosts have it in.
+ */
 interface Ghost {
   time: number;
   splits: number[];
   samples: Float32Array;
 }
 const GHOST_FLOATS = 7;
+const TUCK_HEIGHT = 0.78;
 const GHOST_INTERVAL = 0.05;
 /** Splits are taken where the skier first drops below these fractions of the run's drop. */
 const SPLIT_FRACTIONS = [0.25, 0.5, 0.75];
@@ -606,6 +611,10 @@ let fpPitch = -0.15;
 let fpGlance = 0;
 const GLANCE_PITCH = 0.9;
 let plough = 0;
+/** 0 … 1: how far into the tuck the third-person skier is. */
+let tuckPose = 0;
+const skierMesh = skierModel.newMesh();
+const ghostMesh = skierModel.newMesh();
 
 /**
  * First-person poles, left then right. A pole rests by the body, swings forward to plant in the
@@ -737,7 +746,7 @@ function frame(t: number) {
       const vsGhost = ghost ? `  ${fmtDelta(clock - ghost.time)}` : "";
       if (record) {
         saveBest(clock);
-        recording.push(clock, s.x, s.y, s.z, s.heading, roll, 1);
+        recording.push(clock, s.x, s.y, s.z, s.heading, roll, 1 - (1 - TUCK_HEIGHT) * tuckPose);
         saveGhost({ time: clock, splits, samples: new Float32Array(recording) });
       }
       message(`${fmt(clock)}${vsGhost}${record ? "  new best!" : ""}\ntop speed ${(topSpeed * 3.6).toFixed(0)} km/h · ${keyName("restart")} to go again`);
@@ -774,22 +783,24 @@ function frame(t: number) {
   spray.step(dt);
   spray.publish();
 
-  // Skier: tucked skiers are lower; the model faces +x, which the instance rotates to the heading.
-  const crouch = tuck && s.speed > 3 ? 0.78 : 1;
-  const body = real.meshPoint(s.x, s.y, s.z);
-  instance.set([body[0], body[1], body[2], 1, crouch, 1, s.heading, 0]);
-  real.setSkier(firstPerson ? null : instance, roll);
+  // Skier: the model faces +x, which the instance rotates to the heading.
   plough += ((brake && !s.crashed ? 1 : 0) - plough) * Math.min(1, dt * 8);
+  tuckPose += ((tuck && s.speed > 3 && !s.crashed ? 1 : 0) - tuckPose) * Math.min(1, dt * 6);
+  const body = real.meshPoint(s.x, s.y, s.z);
+  instance.set([body[0], body[1], body[2], 1, 1, 1, s.heading, 0]);
+  if (!firstPerson) skierModel.pose(skierMesh, tuckPose, plough * (1 - tuckPose));
+  real.setSkier(firstPerson ? null : instance, roll, firstPerson ? undefined : skierMesh);
 
   const lastSample = recording.length ? recording[recording.length - GHOST_FLOATS] : -Infinity;
   if (timed && (phase === "running" || phase === "crashed") && clock - lastSample >= GHOST_INTERVAL) {
-    recording.push(clock, s.x, s.y, s.z, s.heading, roll, crouch);
+    recording.push(clock, s.x, s.y, s.z, s.heading, roll, 1 - (1 - TUCK_HEIGHT) * tuckPose);
   }
   if (ghost && showGhost && timed) {
     const g = ghostPose(ghost, phase === "ready" ? 0 : clock);
     const gp = real.meshPoint(g.x, g.y, g.z);
-    ghostInstance.set([gp[0], gp[1], gp[2], 1, g.crouch, 1, g.heading, 0]);
-    real.setGhost(ghostInstance, g.roll);
+    ghostInstance.set([gp[0], gp[1], gp[2], 1, 1, 1, g.heading, 0]);
+    skierModel.pose(ghostMesh, Math.max(0, Math.min(1, (1 - g.crouch) / (1 - TUCK_HEIGHT))), 0);
+    real.setGhost(ghostInstance, g.roll, ghostMesh);
   } else {
     real.setGhost(null);
   }

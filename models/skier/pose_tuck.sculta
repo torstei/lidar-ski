@@ -1,0 +1,14 @@
+# Downhill tuck: chest on the thighs, elbows in front of the knees, hands together in front of
+# the chin, poles back under the arms.
+shin = 42
+thigh = 78
+torso = 82
+head_up = 62
+arm = 28
+fore = 135
+elbow_y = 0.13
+hand_y = 0.07
+pole_back = 95
+pole_y = 0.25
+stance = 0.11
+plough = 0

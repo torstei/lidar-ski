@@ -1,0 +1,118 @@
+# Alpine skier for lidar-ski: separate rigid body parts placed by joint angles.
+# Z up, facing +x, metres; skis rest on z = 0. Angles in degrees.
+# Prepend a pose file: cat pose_ready.sculta skier.sculta | sculta eval -
+# tools/pack_skier.py builds web/public/skier.bin from all poses.
+
+# --- body measurements ---------------------------------------------------
+ankle_z = 0.13
+shin_l = 0.44
+thigh_l = 0.44
+torso_l = 0.52
+uarm_l = 0.29
+farm_l = 0.27
+pole_l = 1.08 # from the grip to the tip
+shoulder_w = 0.19
+
+foot_y = stance + 0.8 * 0.95 * sin(rad(plough))
+knee_y = stance + 0.3 * (foot_y - stance)
+
+# --- forward kinematics in the side (x, z) plane --------------------------
+ax = 0
+kx = ax + shin_l * sin(rad(shin))
+kz = ankle_z + shin_l * cos(rad(shin))
+hx = kx - thigh_l * sin(rad(thigh))
+hz = kz + thigh_l * cos(rad(thigh))
+sx = hx + torso_l * sin(rad(torso))
+sz = hz + torso_l * cos(rad(torso))
+nx = sx + 0.10 * sin(rad(torso - head_up))
+nz = sz + 0.10 * cos(rad(torso - head_up))
+ex = sx + uarm_l * sin(rad(arm))
+ez = sz - uarm_l * cos(rad(arm))
+wx = ex + farm_l * sin(rad(fore))
+wz = ez - farm_l * cos(rad(fore))
+px = wx - pole_l * sin(rad(pole_back))
+pz = wz + 0.06 - pole_l * cos(rad(pole_back))
+
+# A straight round limb from (x0, y0, z0) to (x1, y1, z1): a cylinder turned into place, so its
+# vertices stay in the same order in every pose (tube picks its own ring orientation).
+def _len(dx, dy, dz) = sqrt(dx * dx + dy * dy + dz * dz)
+def _limb(x0, y0, z0, x1, y1, z1, r, segs) = cyl(r, _len(x1 - x0, y1 - y0, z1 - z0), segs=segs, z0=0)
+  | rot(-deg(asin((y1 - y0) / _len(x1 - x0, y1 - y0, z1 - z0))), 0, 0)
+  | rot(0, deg(atan2(x1 - x0, z1 - z0)), 0)
+  | move(x0, y0, z0)
+
+# --- parts ----------------------------------------------------------------
+skis = [extrude2d([(-0.78, 0.0), (0.72, 0.0), (0.84, 0.02), (0.92, 0.06), (0.95, 0.085), (0.93, 0.09),
+                   (0.86, 0.05), (0.74, 0.025), (-0.74, 0.025), (-0.80, 0.03), (-0.82, 0.02)],
+                  -0.036, 0.036) | rot(90, 0, 0) | rot(0, 0, -s * plough) | move(0, s * foot_y, 0) for s in [-1, 1]]
+  | mat("ski", color=(0.95, 0.80, 0.10), roughness=0.35)
+
+# Boot: shell side profile (heel to toe) plus a cuff that leans with the shin.
+boots = [extrude2d([(-0.115, 0.022), (0.175, 0.022), (0.198, 0.035), (0.200, 0.062), (0.180, 0.085),
+                    (0.110, 0.108), (0.040, 0.128), (-0.050, 0.140), (-0.110, 0.130), (-0.128, 0.090), (-0.125, 0.040)],
+                   -0.052, 0.052) | rot(90, 0, 0) | rot(0, 0, -s * plough) | move(0, s * foot_y, 0)
+         for s in [-1, 1]]
+  | mat("boot", color=(0.88, 0.89, 0.91), roughness=0.3)
+
+cuffs = [_limb(ax - 0.02 - 0.06 * sin(rad(shin)), s * foot_y, ankle_z - 0.05 * cos(rad(shin)), ax - 0.02 + 0.17 * sin(rad(shin)), s * (foot_y + 0.17 / shin_l * (knee_y - foot_y)), ankle_z + 0.17 * cos(rad(shin)), 0.072, 12) for s in [-1, 1]]
+  | mat("boot", color=(0.88, 0.89, 0.91), roughness=0.3)
+
+buckles_low = [tube([(ax - 0.02 + 0.02 * sin(rad(shin)) + 0.074 * cos(rad(shin)), s * foot_y - 0.04, ankle_z + 0.02 * cos(rad(shin)) - 0.074 * sin(rad(shin))),
+                 (ax - 0.02 + 0.02 * sin(rad(shin)) + 0.074 * cos(rad(shin)), s * foot_y + 0.04, ankle_z + 0.02 * cos(rad(shin)) - 0.074 * sin(rad(shin)))],
+                r=0.009, segs=6) for s in [-1, 1]] 
+  | mat("buckle", color=(0.12, 0.12, 0.14), metallic=0.5, roughness=0.35)
+
+buckles_high = [tube([(ax - 0.02 + 0.12 * sin(rad(shin)) + 0.074 * cos(rad(shin)), s * foot_y - 0.04, ankle_z + 0.12 * cos(rad(shin)) - 0.074 * sin(rad(shin))),
+                 (ax - 0.02 + 0.12 * sin(rad(shin)) + 0.074 * cos(rad(shin)), s * foot_y + 0.04, ankle_z + 0.12 * cos(rad(shin)) - 0.074 * sin(rad(shin)))],
+                r=0.009, segs=6) for s in [-1, 1]] 
+  | mat("buckle", color=(0.12, 0.12, 0.14), metallic=0.5, roughness=0.35)
+
+shins = [_limb(ax, s * foot_y, ankle_z, kx, s * knee_y, kz, 0.062, 12) for s in [-1, 1]]
+  | mat("pants", color=(0.10, 0.11, 0.16), roughness=0.8)
+
+knees = [sphere(0.07, segs=12, at=(kx, s * knee_y, kz)) for s in [-1, 1]]
+  | mat("pants", color=(0.10, 0.11, 0.16), roughness=0.8)
+
+thighs = [_limb(kx, s * knee_y, kz, hx, s * 0.10, hz, 0.085, 12) for s in [-1, 1]]
+  | mat("pants", color=(0.10, 0.11, 0.16), roughness=0.8)
+
+pelvis = sphere(0.15, segs=16) | scale(1.0, 1.15, 0.85) | move(hx, 0, hz)
+  | mat("pants", color=(0.10, 0.11, 0.16), roughness=0.8)
+
+chest = _limb(hx, 0, hz, sx, 0, sz, 0.135, 16) | scale(1, 1.3, 1)
+  | mat("jacket", color=(0.78, 0.12, 0.10), roughness=0.7)
+
+shoulders = [sphere(0.075, segs=12, at=(sx, s * shoulder_w, sz)) for s in [-1, 1]]
+  | mat("jacket", color=(0.78, 0.12, 0.10), roughness=0.7)
+
+upper_arms = [_limb(sx, s * shoulder_w, sz, ex, s * elbow_y, ez, 0.055, 12) for s in [-1, 1]]
+  | mat("jacket", color=(0.78, 0.12, 0.10), roughness=0.7)
+
+forearms = [_limb(ex, s * elbow_y, ez, wx, s * hand_y, wz, 0.048, 12) for s in [-1, 1]]
+  | mat("jacket", color=(0.78, 0.12, 0.10), roughness=0.7)
+
+gloves = [sphere(0.05, segs=12) | scale(1.2, 1, 1) | move(wx, s * hand_y, wz) for s in [-1, 1]]
+  | mat("glove", color=(0.08, 0.08, 0.09), roughness=0.6)
+
+neck = _limb(sx, 0, sz - 0.05, nx, 0, nz, 0.05, 10)
+  | mat("skin", color=(0.86, 0.66, 0.52), roughness=0.6)
+
+hcx = nx + 0.03
+hcz = nz + 0.08
+
+head = sphere(0.10, segs=16, at=(hcx, 0, hcz))
+  | mat("skin", color=(0.86, 0.66, 0.52), roughness=0.6)
+
+helmet = revolve([(0, 0), (0.124, 0), (0.1238, 0.0324), (0.1142, 0.0658), (0.0958, 0.0953), (0.0699, 0.1186), (0.0386, 0.1339), (0, 0.14)], segs=16)
+  | move(hcx - 0.01, 0, hcz - 0.005)
+  | mat("helmet", color=(0.95, 0.95, 0.96), roughness=0.3)
+
+goggles = tube([(hcx + 0.06, -0.09, hcz - 0.005), (hcx + 0.105, 0, hcz - 0.005), (hcx + 0.06, 0.09, hcz - 0.005)], r=0.028, segs=10)
+  | mat("goggles", color=(0.95, 0.55, 0.10), metallic=0.6, roughness=0.15)
+
+poles = [_limb(wx, s * hand_y, wz + 0.06, px, s * pole_y, pz, 0.009, 8) for s in [-1, 1]]
+  | mat("pole", color=(0.15, 0.15, 0.17), metallic=0.8, roughness=0.3)
+
+baskets = [cyl(0.04, 0.008, segs=12) | rot(0, pole_back, 0)
+           | move(0.93 * px + 0.07 * wx, s * (0.93 * pole_y + 0.07 * hand_y), 0.93 * pz + 0.07 * (wz + 0.06)) for s in [-1, 1]]
+  | mat("pole", color=(0.15, 0.15, 0.17), metallic=0.8, roughness=0.3)
